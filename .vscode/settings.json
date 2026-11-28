@@ -1,0 +1,8 @@
+{
+    "chat.tools.terminal.autoApprove": {
+        "/^cmd /c \"cd /d e:\\\\NimeshGit\\\\app-buddy && flutter --version\"$/": {
+            "approve": true,
+            "matchCommandLine": true
+        }
+    }
+}
