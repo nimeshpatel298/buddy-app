@@ -1,7 +1,9 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
+
 import '../../models/service_model.dart';
-import '../../services/service_manager_service.dart';
+import '../../services/service_locator.dart';
 
 class TrainingPage extends StatefulWidget {
   final String mobileNumber;
@@ -18,11 +20,11 @@ class TrainingPage extends StatefulWidget {
 }
 
 class _TrainingPageState extends State<TrainingPage> {
-  final _serviceManager = ServiceManagerService();
+  final _serviceManager = ServiceLocator.serviceManager;
 
   // Tracks watch progress (0.0 to 1.0) for each module index
   final Map<int, double> _moduleProgress = {};
-  
+
   // Tracks which module is currently playing
   int? _activePlayingIndex;
   Timer? _playbackTimer;
@@ -47,23 +49,30 @@ class _TrainingPageState extends State<TrainingPage> {
     const intervalMilliseconds = 100;
     const increment = 0.1 / totalDurationSeconds; // Step size
 
-    _playbackTimer = Timer.periodic(const Duration(milliseconds: intervalMilliseconds), (timer) {
-      setState(() {
-        double current = _moduleProgress[index] ?? 0.0;
-        current += (1.0 / (totalDurationSeconds * 10)); // Increment smoothly
+    _playbackTimer = Timer.periodic(
+      const Duration(milliseconds: intervalMilliseconds),
+      (timer) {
+        setState(() {
+          double current = _moduleProgress[index] ?? 0.0;
+          current += increment;
 
-        if (current >= 1.0) {
-          _moduleProgress[index] = 1.0;
-          _activePlayingIndex = null;
-          timer.cancel();
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Completed: ${serviceDef.trainingModules[index]} 🎉')),
-          );
-        } else {
-          _moduleProgress[index] = current;
-        }
-      });
-    });
+          if (current >= 1.0) {
+            _moduleProgress[index] = 1.0;
+            _activePlayingIndex = null;
+            timer.cancel();
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  'Completed: ${serviceDef.trainingModules[index]} 🎉',
+                ),
+              ),
+            );
+          } else {
+            _moduleProgress[index] = current;
+          }
+        });
+      },
+    );
   }
 
   void _pauseVideo() {
@@ -92,14 +101,17 @@ class _TrainingPageState extends State<TrainingPage> {
     }
 
     // Check if all modules are 100% watched
-    bool allCompleted = serviceDef.trainingModules.asMap().entries.every((entry) {
+    bool allCompleted = serviceDef.trainingModules.asMap().entries.every((
+      entry,
+    ) {
       return _moduleProgress[entry.key] == 1.0;
     });
 
     return Scaffold(
       appBar: AppBar(
         title: Text('Training: ${serviceDef.name}'),
-        automaticallyImplyLeading: _activePlayingIndex == null, // Prevent backing out while watching
+        automaticallyImplyLeading:
+            _activePlayingIndex == null, // Prevent backing out while watching
       ),
       body: Padding(
         padding: const EdgeInsets.all(20.0),
@@ -127,11 +139,14 @@ class _TrainingPageState extends State<TrainingPage> {
 
                   // Sequential check: Can user watch this module?
                   // Module 0 is always unlocked. Module N is unlocked only if Module N-1 is completed.
-                  bool isUnlocked = index == 0 || (_moduleProgress[index - 1] == 1.0);
+                  bool isUnlocked =
+                      index == 0 || (_moduleProgress[index - 1] == 1.0);
 
                   return Card(
                     margin: const EdgeInsets.only(bottom: 16),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                     elevation: isPlaying ? 4 : 1,
                     child: Padding(
                       padding: const EdgeInsets.all(16.0),
@@ -147,18 +162,27 @@ class _TrainingPageState extends State<TrainingPage> {
                                   style: TextStyle(
                                     fontWeight: FontWeight.bold,
                                     fontSize: 15,
-                                    color: isUnlocked ? Colors.black87 : Colors.grey,
+                                    color: isUnlocked
+                                        ? Colors.black87
+                                        : Colors.grey,
                                   ),
                                 ),
                               ),
                               if (isCompleted)
-                                const Icon(Icons.check_circle, color: Colors.green)
+                                const Icon(
+                                  Icons.check_circle,
+                                  color: Colors.green,
+                                )
                               else if (!isUnlocked)
-                                const Icon(Icons.lock, color: Colors.grey, size: 20),
+                                const Icon(
+                                  Icons.lock,
+                                  color: Colors.grey,
+                                  size: 20,
+                                ),
                             ],
                           ),
                           const SizedBox(height: 12),
-                          
+
                           // Mock Video Player Box
                           Container(
                             height: 140,
@@ -169,45 +193,75 @@ class _TrainingPageState extends State<TrainingPage> {
                             child: Center(
                               child: isCompleted
                                   ? const Column(
-                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
                                       children: [
-                                        Icon(Icons.verified, color: Colors.green, size: 36),
+                                        Icon(
+                                          Icons.verified,
+                                          color: Colors.green,
+                                          size: 36,
+                                        ),
                                         SizedBox(height: 6),
-                                        Text('Watched Fully (100%)', style: TextStyle(color: Colors.white70, fontSize: 13)),
+                                        Text(
+                                          'Watched Fully (100%)',
+                                          style: TextStyle(
+                                            color: Colors.white70,
+                                            fontSize: 13,
+                                          ),
+                                        ),
                                       ],
                                     )
                                   : isPlaying
-                                      ? Column(
-                                          mainAxisAlignment: MainAxisAlignment.center,
-                                          children: [
-                                            const CircularProgressIndicator(color: Colors.blueAccent),
-                                            const SizedBox(height: 12),
-                                            Text(
-                                              'Playing... ${(progress * 100).toInt()}% watched',
-                                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                                  ? Column(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        const CircularProgressIndicator(
+                                          color: Colors.blueAccent,
+                                        ),
+                                        const SizedBox(height: 12),
+                                        Text(
+                                          'Playing... ${(progress * 100).toInt()}% watched',
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 8),
+                                        TextButton.icon(
+                                          onPressed: _pauseVideo,
+                                          icon: const Icon(
+                                            Icons.pause,
+                                            size: 16,
+                                            color: Colors.white,
+                                          ),
+                                          label: const Text(
+                                            'Pause',
+                                            style: TextStyle(
+                                              color: Colors.white,
                                             ),
-                                            const SizedBox(height: 8),
-                                            TextButton.icon(
-                                              onPressed: _pauseVideo,
-                                              icon: const Icon(Icons.pause, size: 16, color: Colors.white),
-                                              label: const Text('Pause', style: TextStyle(color: Colors.white)),
-                                            ),
-                                          ],
-                                        )
-                                      : isUnlocked
-                                          ? ElevatedButton.icon(
-                                              onPressed: () => _startWatching(index, serviceDef!),
-                                              icon: const Icon(Icons.play_arrow),
-                                              label: const Text('Watch Video'),
-                                              style: ElevatedButton.styleFrom(
-                                                backgroundColor: Colors.blue,
-                                                foregroundColor: Colors.white,
-                                              ),
-                                            )
-                                          : const Text(
-                                              'Locked: Complete previous video first',
-                                              style: TextStyle(color: Colors.white54, fontSize: 12),
-                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    )
+                                  : isUnlocked
+                                  ? ElevatedButton.icon(
+                                      onPressed: () =>
+                                          _startWatching(index, serviceDef!),
+                                      icon: const Icon(Icons.play_arrow),
+                                      label: const Text('Watch Video'),
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: Colors.blue,
+                                        foregroundColor: Colors.white,
+                                      ),
+                                    )
+                                  : const Text(
+                                      'Locked: Complete previous video first',
+                                      style: TextStyle(
+                                        color: Colors.white54,
+                                        fontSize: 12,
+                                      ),
+                                    ),
                             ),
                           ),
                           const SizedBox(height: 8),
@@ -228,9 +282,16 @@ class _TrainingPageState extends State<TrainingPage> {
             ElevatedButton(
               onPressed: allCompleted
                   ? () {
-                      _serviceManager.completeTraining(widget.mobileNumber, widget.serviceId);
+                      _serviceManager.completeTraining(
+                        widget.mobileNumber,
+                        widget.serviceId,
+                      );
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('All training completed! Service is now ACTIVE 🎉')),
+                        const SnackBar(
+                          content: Text(
+                            'All training completed! Service is now ACTIVE 🎉',
+                          ),
+                        ),
                       );
                       Navigator.pop(context);
                     }
@@ -239,7 +300,9 @@ class _TrainingPageState extends State<TrainingPage> {
                 backgroundColor: Colors.green,
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
               child: const Text(
                 'Activate Service',

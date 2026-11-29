@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
+
 import '../../models/service_model.dart';
-import '../../services/service_manager_service.dart';
+import '../../services/service_locator.dart';
 import 'user_dashboard_page.dart'; // Enrollment tracker tab
 
 class MainDashboardPage extends StatefulWidget {
@@ -13,11 +14,13 @@ class MainDashboardPage extends StatefulWidget {
 }
 
 class _MainDashboardPageState extends State<MainDashboardPage> {
-  final ServiceManagerService _serviceManager = ServiceManagerService();
+  final _serviceManager = ServiceLocator.serviceManager;
 
   @override
   Widget build(BuildContext context) {
-    final userEnrollments = _serviceManager.getUserEnrollments(widget.mobileNumber);
+    final userEnrollments = _serviceManager.getUserEnrollments(
+      widget.mobileNumber,
+    );
     final activeServiceIds = userEnrollments
         .where((e) => e.status == ServiceState.active)
         .map((e) => e.serviceId)
@@ -38,7 +41,8 @@ class _MainDashboardPageState extends State<MainDashboardPage> {
               Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (context) => UserDashboardPage(mobileNumber: widget.mobileNumber),
+                  builder: (context) =>
+                      UserDashboardPage(mobileNumber: widget.mobileNumber),
                 ),
               );
             },
@@ -59,7 +63,11 @@ class _MainDashboardPageState extends State<MainDashboardPage> {
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.online_prediction, color: Colors.green, size: 32),
+                  const Icon(
+                    Icons.online_prediction,
+                    color: Colors.green,
+                    size: 32,
+                  ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -67,12 +75,19 @@ class _MainDashboardPageState extends State<MainDashboardPage> {
                       children: [
                         const Text(
                           'You are Online & Ready',
-                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.green),
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16,
+                            color: Colors.green,
+                          ),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           'Active Services: ${activeServiceIds.isEmpty ? "None yet (Complete training!)" : activeServiceIds.join(", ").toUpperCase()}',
-                          style: TextStyle(fontSize: 13, color: Colors.green.shade800),
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: Colors.green.shade800,
+                          ),
                         ),
                       ],
                     ),
@@ -94,17 +109,27 @@ class _MainDashboardPageState extends State<MainDashboardPage> {
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            const Icon(Icons.hourglass_empty, size: 48, color: Colors.grey),
+                            const Icon(
+                              Icons.hourglass_empty,
+                              size: 48,
+                              color: Colors.grey,
+                            ),
                             const SizedBox(height: 12),
                             const Text(
                               'No Active Gigs Available',
-                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                             const SizedBox(height: 6),
                             const Text(
                               'Ensure your services are fully active (complete training) to receive live customer booking requests here.',
                               textAlign: TextAlign.center,
-                              style: TextStyle(color: Colors.black54, fontSize: 13),
+                              style: TextStyle(
+                                color: Colors.black54,
+                                fontSize: 13,
+                              ),
                             ),
                           ],
                         ),
@@ -116,7 +141,9 @@ class _MainDashboardPageState extends State<MainDashboardPage> {
                         final gig = relevantGigs[index];
                         return Card(
                           margin: const EdgeInsets.only(bottom: 16),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                           elevation: 2,
                           child: Padding(
                             padding: const EdgeInsets.all(16.0),
@@ -124,44 +151,85 @@ class _MainDashboardPageState extends State<MainDashboardPage> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
                                   children: [
                                     Text(
                                       gig['serviceName'],
-                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.blue),
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 16,
+                                        color: Colors.blue,
+                                      ),
                                     ),
                                     Text(
                                       gig['payout'],
-                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Colors.green),
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 18,
+                                        color: Colors.green,
+                                      ),
                                     ),
                                   ],
                                 ),
                                 const SizedBox(height: 8),
-                                Text('Customer: ${gig['customerName']}', style: const TextStyle(fontWeight: FontWeight.w500)),
+                                Text(
+                                  'Customer: ${gig['customerName']}',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
                                 const SizedBox(height: 4),
-                                Text('Location: ${gig['location']}', style: const TextStyle(color: Colors.black54, fontSize: 13)),
+                                Text(
+                                  'Location: ${gig['location']}',
+                                  style: const TextStyle(
+                                    color: Colors.black54,
+                                    fontSize: 13,
+                                  ),
+                                ),
                                 const SizedBox(height: 4),
-                                Text('Scheduled: ${gig['time']}', style: const TextStyle(color: Colors.black54, fontSize: 13)),
+                                Text(
+                                  'Scheduled: ${gig['time']}',
+                                  style: const TextStyle(
+                                    color: Colors.black54,
+                                    fontSize: 13,
+                                  ),
+                                ),
                                 const SizedBox(height: 16),
                                 Row(
                                   mainAxisAlignment: MainAxisAlignment.end,
                                   children: [
                                     OutlinedButton(
                                       onPressed: () {
-                                        ScaffoldMessenger.of(context).showSnackBar(
-                                          const SnackBar(content: Text('Gig declined.')),
-                                        );
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(
+                                              const SnackBar(
+                                                content: Text('Gig declined.'),
+                                              ),
+                                            );
                                       },
-                                      child: const Text('Decline', style: TextStyle(color: Colors.red)),
+                                      child: const Text(
+                                        'Decline',
+                                        style: TextStyle(color: Colors.red),
+                                      ),
                                     ),
                                     const SizedBox(width: 12),
                                     ElevatedButton(
                                       onPressed: () {
-                                        ScaffoldMessenger.of(context).showSnackBar(
-                                          SnackBar(content: Text('Accepted gig for ${gig['customerName']}! 🎉')),
+                                        ScaffoldMessenger.of(
+                                          context,
+                                        ).showSnackBar(
+                                          SnackBar(
+                                            content: Text(
+                                              'Accepted gig for ${gig['customerName']}! 🎉',
+                                            ),
+                                          ),
                                         );
                                       },
-                                      style: ElevatedButton.styleFrom(backgroundColor: Colors.green, foregroundColor: Colors.white),
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: Colors.green,
+                                        foregroundColor: Colors.white,
+                                      ),
                                       child: const Text('Accept Gig'),
                                     ),
                                   ],
