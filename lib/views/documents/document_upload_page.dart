@@ -72,11 +72,11 @@ class _DocumentUploadPageState extends State<DocumentUploadPage> {
 
             // Section 1: Common Documents (Platform-wide)
             const Text(
-              '1. Common Platform Documents',
+              '1. Common Platform Documents ',
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.blue),
             ),
             const SizedBox(height: 8),
-            _buildDocUploadCard('Aadhaar / ID Proof (Front & Back)', 'aadhaar_id'),
+            _buildDocUploadCard('Aadhaar / ID Proof (Front & Back) Test', 'aadhaar_id'),
             _buildDocUploadCard('Passport Size Photo / Selfie', 'profile_selfie'),
 
             const SizedBox(height: 24),

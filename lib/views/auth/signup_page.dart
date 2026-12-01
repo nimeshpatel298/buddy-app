@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../services/service_locator.dart';
-import '../dashboard/user_dashboard_page.dart';
+import 'otp_page.dart';
 
 class SignupPage extends StatefulWidget {
   const SignupPage({super.key});
@@ -26,13 +27,12 @@ class _SignupPageState extends State<SignupPage> {
       );
 
       if (success && mounted) {
-        Navigator.pushAndRemoveUntil(
+        Navigator.push(
           context,
           MaterialPageRoute(
             builder: (context) =>
-                UserDashboardPage(mobileNumber: _mobileController.text.trim()),
+                OtpPage(mobileNumber: _mobileController.text.trim()),
           ),
-          (route) => false,
         );
       } else if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -43,8 +43,13 @@ class _SignupPageState extends State<SignupPage> {
       }
     } catch (e) {
       if (mounted) {
+        final message = e is AuthException
+            ? e.message
+            : e is FormatException
+            ? e.message
+            : e.toString();
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Error: ${e.toString()}')));
+            .showSnackBar(SnackBar(content: Text(message)));
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);

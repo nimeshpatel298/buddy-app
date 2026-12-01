@@ -1,7 +1,6 @@
 import 'dart:async';
-
+import 'dart:convert';
 import 'package:supabase_flutter/supabase_flutter.dart';
-
 import '../models/service_model.dart';
 
 abstract class ServiceManagerService {
@@ -132,7 +131,10 @@ class MockServiceManagerService implements ServiceManagerService {
     final enrollments = getUserEnrollments(mobileNumber);
     if (!enrollments.any((e) => e.serviceId == serviceId)) {
       enrollments.add(
-        UserServiceEnrollment(serviceId: serviceId, status: ServiceState.draft),
+        UserServiceEnrollment(
+          serviceId: serviceId,
+          status: ServiceState.draft,
+        ),
       );
     }
   }
@@ -196,7 +198,8 @@ class MockServiceManagerService implements ServiceManagerService {
   @override
   Future<List<UserServiceEnrollment>> fetchUserEnrollments(
     String providerId,
-  ) async => getUserEnrollments(providerId);
+  ) async =>
+      getUserEnrollments(providerId);
 
   @override
   Future<void> optInServiceAsync(String providerId, String serviceId) async =>
@@ -206,25 +209,29 @@ class MockServiceManagerService implements ServiceManagerService {
   Future<void> removeServiceDraftAsync(
     String providerId,
     String serviceId,
-  ) async => removeServiceDraft(providerId, serviceId);
+  ) async =>
+      removeServiceDraft(providerId, serviceId);
 
   @override
   Future<void> submitApplicationAsync(
     String providerId,
     String serviceId,
-  ) async => submitApplication(providerId, serviceId);
+  ) async =>
+      submitApplication(providerId, serviceId);
 
   @override
   Future<void> pullBackToDraftAsync(
     String providerId,
     String serviceId,
-  ) async => pullBackToDraft(providerId, serviceId);
+  ) async =>
+      pullBackToDraft(providerId, serviceId);
 
   @override
   Future<void> completeTrainingAsync(
     String providerId,
     String serviceId,
-  ) async => completeTraining(providerId, serviceId);
+  ) async =>
+      completeTraining(providerId, serviceId);
 }
 
 class SupabaseServiceManagerService implements ServiceManagerService {
@@ -233,9 +240,70 @@ class SupabaseServiceManagerService implements ServiceManagerService {
   factory SupabaseServiceManagerService() => _instance;
   SupabaseServiceManagerService._internal();
 
+  static final RegExp _uuidRegex = RegExp(
+    r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+  );
+
   final SupabaseClient _client = Supabase.instance.client;
   List<ServiceDefinition> _cachedServices = [];
   final Map<String, List<UserServiceEnrollment>> _cachedEnrollments = {};
+
+  /// Produces a valid version-4-formatted UUID deterministically from any
+  /// string (such as a mobile number) when Supabase Auth cannot create a user.
+  String _fallbackUuidFromKey(String key) {
+    final bytes = utf8.encode(key);
+    var hash1 = 0x811c9dc5;
+    var hash2 = 0x01000193;
+    for (var i = 0; i < bytes.length; i++) {
+      final b = bytes[i];
+      hash1 ^= b;
+      hash1 = (hash1 * 0x01000193) & 0xffffffff;
+      hash2 = ((hash2 ^ (b + i)) * 0x85ebca6b) & 0xffffffff;
+    }
+
+    final p1 = hash1.toRadixString(16).padLeft(8, '0');
+    final p2 = ((hash2 >> 16) & 0xffff).toRadixString(16).padLeft(4, '0');
+    final p3 = (0x4000 | (hash2 & 0x0fff)).toRadixString(16).padLeft(4, '0');
+    final p4 = (0x8000 | ((hash1 >> 16) & 0x3fff))
+        .toRadixString(16)
+        .padLeft(4, '0');
+    final p5 = ((hash1 & 0xffff).toRadixString(16).padLeft(4, '0')) +
+        ((hash2 & 0xffffffff).toRadixString(16).padLeft(8, '0'));
+
+    return '$p1-$p2-$p3-$p4-${p5.substring(0, 12)}';
+  }
+
+  /// Returns an existing authenticated UUID without triggering signInAnonymously
+  /// during read-only browsing.
+  String? _existingProviderUuid(String candidateId) {
+    final existingUid = _client.auth.currentUser?.id;
+    if (existingUid != null && _uuidRegex.hasMatch(existingUid)) {
+      return existingUid;
+    }
+    if (_uuidRegex.hasMatch(candidateId)) {
+      return candidateId;
+    }
+    return null;
+  }
+
+  Future<String> _ensureProviderUuid(String candidateId) async {
+    final existing = _existingProviderUuid(candidateId);
+    if (existing != null) return existing;
+
+    try {
+      final authResponse = await _client.auth.signInAnonymously(
+        data: {'mobile_number': candidateId},
+      );
+      final uid = authResponse.user?.id;
+      if (uid != null && _uuidRegex.hasMatch(uid)) {
+        return uid;
+      }
+    } catch (_) {
+      // Fallback below when Supabase Auth returns 500 during anonymous sign-in.
+    }
+
+    return _fallbackUuidFromKey(candidateId);
+  }
 
   @override
   List<ServiceDefinition> get availableServices =>
@@ -291,10 +359,13 @@ class SupabaseServiceManagerService implements ServiceManagerService {
   Future<List<UserServiceEnrollment>> fetchUserEnrollments(
     String providerId,
   ) async {
+    final effectiveProviderId =
+        _existingProviderUuid(providerId) ?? _fallbackUuidFromKey(providerId);
+
     final response = await _client
         .from('provider_enrollments')
         .select('*')
-        .eq('provider_id', providerId);
+        .eq('provider_id', effectiveProviderId);
 
     final list = (response as List)
         .map(
@@ -308,11 +379,16 @@ class SupabaseServiceManagerService implements ServiceManagerService {
 
   @override
   Future<void> optInServiceAsync(String providerId, String serviceId) async {
-    await _client.from('provider_enrollments').upsert({
-      'provider_id': providerId,
-      'service_id': serviceId,
-      'status': UserServiceEnrollment.statusToDb(ServiceState.draft),
-    }, onConflict: 'provider_id,service_id');
+    final effectiveProviderId = await _ensureProviderUuid(providerId);
+
+    await _client.from('provider_enrollments').upsert(
+      {
+        'provider_id': effectiveProviderId,
+        'service_id': serviceId,
+        'status': UserServiceEnrollment.statusToDb(ServiceState.draft),
+      },
+      onConflict: 'provider_id,service_id',
+    );
     await fetchUserEnrollments(providerId);
   }
 
@@ -321,10 +397,12 @@ class SupabaseServiceManagerService implements ServiceManagerService {
     String providerId,
     String serviceId,
   ) async {
+    final effectiveProviderId = await _ensureProviderUuid(providerId);
+
     await _client
         .from('provider_enrollments')
         .delete()
-        .eq('provider_id', providerId)
+        .eq('provider_id', effectiveProviderId)
         .eq('service_id', serviceId)
         .eq('status', UserServiceEnrollment.statusToDb(ServiceState.draft));
     await fetchUserEnrollments(providerId);
@@ -344,7 +422,10 @@ class SupabaseServiceManagerService implements ServiceManagerService {
   }
 
   @override
-  Future<void> pullBackToDraftAsync(String providerId, String serviceId) async {
+  Future<void> pullBackToDraftAsync(
+    String providerId,
+    String serviceId,
+  ) async {
     await _transitionStatus(
       providerId: providerId,
       serviceId: serviceId,
@@ -372,10 +453,12 @@ class SupabaseServiceManagerService implements ServiceManagerService {
     required ServiceState fromState,
     required ServiceState toState,
   }) async {
+    final effectiveProviderId = await _ensureProviderUuid(providerId);
+
     await _client
         .from('provider_enrollments')
         .update({'status': UserServiceEnrollment.statusToDb(toState)})
-        .eq('provider_id', providerId)
+        .eq('provider_id', effectiveProviderId)
         .eq('service_id', serviceId)
         .eq('status', UserServiceEnrollment.statusToDb(fromState));
 

@@ -9,6 +9,7 @@ enum ServiceState {
 
 class ServiceDefinition {
   final String id;
+  final String slug;
   final String name;
   final String description;
   final bool isEnabled;
@@ -18,17 +19,20 @@ class ServiceDefinition {
 
   ServiceDefinition({
     required this.id,
+    String? slug,
     required this.name,
     required this.description,
     this.isEnabled = true,
     required this.requiresServiceSpecificDocs,
     required this.requiredDocTypes,
     required this.trainingModules,
-  });
+  }) : slug = slug ?? id;
 
   factory ServiceDefinition.fromMap(Map<String, dynamic> map) {
+    final rowId = map['id'].toString();
     return ServiceDefinition(
-      id: (map['slug'] ?? map['id']).toString(),
+      id: rowId,
+      slug: (map['slug'] ?? rowId).toString(),
       name: map['name'] as String,
       description: (map['description'] as String?) ?? '',
       isEnabled: (map['is_enabled'] as bool?) ?? true,

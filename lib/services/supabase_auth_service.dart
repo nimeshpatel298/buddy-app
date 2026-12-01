@@ -1,4 +1,5 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+
 import 'auth_service.dart';
 
 class SupabaseAuthService implements AuthService {
@@ -8,23 +9,15 @@ class SupabaseAuthService implements AuthService {
   Future<bool> signUp({
     required String name,
     required String mobileNumber,
-    required String password, // Optional or used for metadata if storing custom profile passwords
+    required String password,
   }) async {
-    try {
-      // Trigger Supabase phone OTP for registration/sign-in
-      await _client.auth.signInWithOtp(
-        phone: '+91$mobileNumber', // Ensure format includes country code e.g. +91XXXXXXXXXX
-        
-        data: {
-          'full_name': name,
-          'mobile_number': '+91$mobileNumber',
-        },
-      );
-      return true;
-    } catch (e) {
-      print('Sign up OTP send error: $e');
-      return false;
-    }
+    final phone = _formatIndianPhoneNumber(mobileNumber);
+    final response = await _client.auth.signUp(
+      phone: phone,
+      password: password,
+      data: {'full_name': name, 'mobile_number': phone},
+    );
+    return response.user != null;
   }
 
   @override
@@ -34,7 +27,7 @@ class SupabaseAuthService implements AuthService {
   }) async {
     try {
       final response = await _client.auth.verifyOTP(
-        phone: '+91$mobileNumber',
+        phone: _formatIndianPhoneNumber(mobileNumber),
         token: otp,
         type: OtpType.sms,
       );
@@ -64,4 +57,11 @@ class SupabaseAuthService implements AuthService {
   Future<void> signOut() async {
     await _client.auth.signOut();
   }
+}
+
+String _formatIndianPhoneNumber(String input) {
+  final digits = input.replaceAll(RegExp(r'\D'), '');
+  if (digits.length == 10) return '+91$digits';
+  if (digits.length == 12 && digits.startsWith('91')) return '+$digits';
+  throw const FormatException('Enter a valid 10-digit Indian mobile number.');
 }

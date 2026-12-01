@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../models/service_model.dart';
 import '../../services/service_locator.dart';
 import '../dashboard/main_dashboard_page.dart';
@@ -18,34 +19,40 @@ class _OtpPageState extends State<OtpPage> {
   final bool _isLoading = false;
 
   Future<void> _handleVerifyOtp(String enteredCode) async {
-  final authService = ServiceLocator.authService;
-  
-  final success = await authService.verifyOtp(
-    mobileNumber: widget.mobileNumber,
-    otp: enteredCode,
-  );
+    final authService = ServiceLocator.authService;
 
-  if (success && mounted) {
-    // Fetch user enrollments and check active service state machine
-     final serviceManager = ServiceLocator.serviceManager;
-    final enrollments = serviceManager.getUserEnrollments(widget.mobileNumber);
-    final hasActiveService = enrollments.any((e) => e.status == ServiceState.active);
-
-    final Widget landingPage = hasActiveService
-        ? MainDashboardPage(mobileNumber: widget.mobileNumber)
-        : UserDashboardPage(mobileNumber: widget.mobileNumber);
-
-    Navigator.pushAndRemoveUntil(
-      context,
-      MaterialPageRoute(builder: (context) => landingPage),
-      (route) => false,
+    final success = await authService.verifyOtp(
+      mobileNumber: widget.mobileNumber,
+      otp: enteredCode,
     );
-  } else {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Invalid or expired OTP. Please try again.')),
-    );
+
+    if (success && mounted) {
+      // Fetch user enrollments and check active service state machine
+      final serviceManager = ServiceLocator.serviceManager;
+      final enrollments = serviceManager.getUserEnrollments(
+        widget.mobileNumber,
+      );
+      final hasActiveService = enrollments.any(
+        (e) => e.status == ServiceState.active,
+      );
+
+      final Widget landingPage = hasActiveService
+          ? MainDashboardPage(mobileNumber: widget.mobileNumber)
+          : UserDashboardPage(mobileNumber: widget.mobileNumber);
+
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (context) => landingPage),
+        (route) => false,
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Invalid or expired OTP. Please try again.'),
+        ),
+      );
+    }
   }
-}
 
   @override
   Widget build(BuildContext context) {
@@ -70,7 +77,7 @@ class _OtpPageState extends State<OtpPage> {
             ),
             const SizedBox(height: 8),
             Text(
-              'We have sent a 4-digit OTP to +91 ${widget.mobileNumber}\n(Mock OTP is 1234)',
+              'We have sent a 4-digit OTP to ${widget.mobileNumber.startsWith('+') ? widget.mobileNumber : '+91 ${widget.mobileNumber}'}\n(Mock OTP is 1234)',
               style: const TextStyle(fontSize: 14, color: Colors.black54),
               textAlign: TextAlign.center,
             ),
@@ -95,7 +102,9 @@ class _OtpPageState extends State<OtpPage> {
             ),
             const SizedBox(height: 24),
             ElevatedButton(
-              onPressed: _isLoading ? null : () => _handleVerifyOtp(_otpController.text.trim()),
+              onPressed: _isLoading
+                  ? null
+                  : () => _handleVerifyOtp(_otpController.text.trim()),
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.blue,
                 foregroundColor: Colors.white,
